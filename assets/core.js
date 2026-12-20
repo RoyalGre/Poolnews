@@ -100,7 +100,7 @@ const TRADES = (function () {
   const b = (window.poolSeason && window.poolSeason.borrowed) || {};
   if ((b.trades || null) !== (b.pool || null)) return [];
   return T.trades.filter(t => t.inId && t.outId)
-    .slice().sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+    .slice().sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999'));
 })();
 
 function applyTrades(s) {
