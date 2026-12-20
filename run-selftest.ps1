@@ -52,7 +52,8 @@ $suites = @(
     @{ Name = 'Draft page';     Page = 'pool.html';      Test = '_selftest.js' },
     @{ Name = 'Standings page'; Page = 'standings.html'; Test = '_selftest-standings.js' },
     @{ Name = 'Fun facts page'; Page = 'funfacts.html';  Test = '_selftest-funfacts.js' },
-    @{ Name = 'Poolers page';   Page = 'poolers.html';   Test = '_selftest-poolers.js' }
+    @{ Name = 'Poolers page';   Page = 'poolers.html';   Test = '_selftest-poolers.js' },
+    @{ Name = 'Trades page';    Page = 'echanges.html';  Test = '_selftest-echanges.js' }
 )
 
 foreach ($s in $suites) {
@@ -84,7 +85,7 @@ $failed = 0
 Write-Host ''
 Write-Host '=== Navigation ===' -ForegroundColor Cyan
 
-$pages = 'pool.html', 'standings.html', 'poolers.html', 'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'pool-records.html'
+$pages = 'pool.html', 'standings.html', 'poolers.html', 'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html', 'pool-records.html'
 # index.html is the published site's landing page: it only has to point at
 # pages that exist, not link to all of them.
 $linkOnly = @('index.html')
@@ -163,7 +164,7 @@ Write-Host ''
 Write-Host '=== Cache tags ===' -ForegroundColor Cyan
 
 $stampPages = 'index.html', 'pool.html', 'standings.html', 'poolers.html',
-              'funfacts.html', 'defi.html', 'defis.html', 'reglements.html',
+              'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html',
               'pool-records.html', 'pool-records.template.html'
 $tagFails = 0
 $tagSeen  = 0

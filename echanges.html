@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poolnews — Échanges</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/theme.css?v=5d364fb2">
+<link rel="stylesheet" href="assets/site.css?v=6566cbdd">
+<script src="data/seasons.js?v=561c12f3"></script>
+<script src="assets/season.js?v=3a07110d"></script>
+<script src="assets/theme.js?v=30989c40"></script>
+<script src="assets/analytics.js?v=808adaca"></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <h1 class="brand"><a href="index.html">🏒 Poolnews</a></h1>
+    <nav class="tabs">
+      <a href="pool.html">Repêchage</a>
+      <a href="standings.html">Classement</a>
+      <a href="poolers.html">Pooleurs</a>
+      <span class="active">Échanges</span>
+      <a href="funfacts.html">Faits saillants</a>
+      <a href="defi.html">Défi de la semaine</a>
+      <a href="defis.html">Qui va gagner ?</a>
+      <a href="reglements.html">Règlements</a>
+      <a href="finances.html">Finances</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="controls" id="barControls"></span>
+  </div>
+  <div class="subbar">
+    <span class="stamp" id="seasonBadge"></span>
+    <span class="stamp" id="dataStamp"></span>
+    <span class="stamp" id="publishedBadge"></span>
+  </div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+</header>
+
+<main class="wide">
+  <div id="content"></div>
+</main>
+
+<!-- history gives the week-by-week race; schedule only its end date, for the
+     projection; injuries a warning beside a hurt player's projection. -->
+<script>poolSeason.load(['players', 'history', 'pool', 'trades', 'regles', 'schedule', 'injuries']);</script>
+<script src="assets/core.js?v=b873efcd"></script>
+<script src="assets/echanges.js?v=1f6d7ad9"></script>
+</body>
+</html>

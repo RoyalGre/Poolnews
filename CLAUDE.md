@@ -23,6 +23,7 @@ published to GitHub Pages.
 | `pool.html` | Repêchage | `assets/draft.js` |
 | `standings.html` | Classement | `assets/standings.js` |
 | `poolers.html` | Pooleurs | `assets/poolers.js` |
+| `echanges.html` | Échanges | `assets/echanges.js` |
 | `funfacts.html` | Faits saillants | `assets/funfacts.js` |
 | `defi.html` | Défi de la semaine | `assets/defi.js` |
 | `defis.html` | Qui va gagner ? | `assets/defis.js` |
@@ -35,6 +36,15 @@ saison qui commence — 12 pooleurs, cotisation 103 $, bourses 600/240/120 ;
 Finances fait le bilan de celle qui finit — 11 pooleurs, 102 $, 540/220/120.
 Les mélanger rendait chaque montant ambigu. `assets/pool-common.js` porte les
 quelques helpers partagés (`euro`, `bloc`, `ligne`, `pizzaSVG`).
+
+**Échanges** lists every trade per pooler and races each incoming player
+against his **cut**: the lowest total at which he would make the pooler's
+counting 10, found by binary search over `scoreRoster()` itself (so the D
+rule comes along). The projection runs each player at his last-four-weeks
+pace to the last date in `schedule.js`: scaling everyone's season pace by one
+factor would preserve every rank and predict nothing. Its self-test checks
+the page's verdicts against the `counted` flags `build-trades.ps1` wrote —
+two implementations, no shared code.
 
 `index.html` redirects to the standings. `assets/core.js` is shared by all the
 app pages: player index, search, saved state, **scoring**, weekly history.

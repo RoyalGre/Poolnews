@@ -1278,3 +1278,55 @@ svg.rink text.df-lbl-s {
 .tooltip.pl-tip .mine { margin-top: 5px; font-size: 12px; }
 .tooltip.pl-tip .mine i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 .tooltip.pl-tip .t-hint { font-size: 11px; color: var(--muted); margin-top: 7px; font-style: italic; }
+
+/* ---- Échanges (echanges.html) ------------------------------------------- */
+.ech-filter { margin: 0 0 14px; }
+.ech-filter .item.on { border-color: var(--accent); background: var(--accent-dk); }
+.ech-tbl td { vertical-align: middle; }
+.ech-tbl .ech-who { white-space: nowrap; font-weight: 600; }
+.ech-tbl .ech-who .chip { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.ech-tbl tr.ech-more td { border-top-color: transparent; }
+.ech-count { margin-left: 8px; font: 500 11px var(--f-mono); color: var(--muted); }
+.ech-date { white-space: nowrap; color: var(--muted); }
+.ech-pts { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 400; }
+.ech-up { color: var(--ok); }
+.ech-down { color: var(--danger); }
+.ech-inj {
+  display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 3px;
+  font: 500 10px var(--f-mono); text-transform: uppercase; letter-spacing: .04em;
+  color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+}
+/* Status carries an icon and a word, never colour alone. */
+.ech-status {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid currentColor;
+}
+.ech-status .ech-ico { font-weight: 700; }
+.ech-status.ok   { color: var(--ok); }
+.ech-status.warn { color: var(--warn); }
+.ech-status.bad  { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.ech-status.gone { color: var(--muted); }
+
+.ech-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+.ech-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px 8px; background: var(--surface-2); }
+.ech-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ech-title { font-size: 14px; }
+.ech-title .chip { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.ech-pooler, .ech-outname, .ech-arrow { color: var(--muted); }
+.ech-sum { font-size: 13px; color: var(--ink-2); margin: 4px 0 0; line-height: 1.45; }
+.ech-key { margin-top: 12px; }
+
+svg.ech-chart .ech-zone { fill: color-mix(in srgb, var(--danger) 9%, transparent); stroke: none; }
+svg.ech-chart .ech-cut  { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg.ech-chart .ech-out  { stroke: var(--muted); stroke-width: 1.5; }
+svg.ech-chart .ech-in   { stroke: var(--accent); stroke-width: 2.5; }
+svg.ech-chart .ech-proj { stroke-dasharray: 1.5 4; opacity: .85; }
+svg.ech-chart .ech-dot  { fill: var(--accent); stroke: var(--surface-2); stroke-width: 2; }
+svg.ech-chart .ech-trade { stroke: var(--line-strong); stroke-width: 1; }
+svg.ech-chart text.ech-trade-lbl { font-size: 10px; fill: var(--faint); }
+svg.ech-chart text.ech-endlbl { font-size: 11px; font-weight: 500; fill: var(--ink-2); }
+svg.ech-chart text.ech-endlbl.strong { font-weight: 700; fill: var(--ink); }
+.tooltip .t-row .chip.neutral { background: var(--faint); }
+.tooltip .t-row .chip.ech-in-chip { background: var(--accent); }
+@media (max-width: 480px) { .ech-grid { grid-template-columns: 1fr; } }
