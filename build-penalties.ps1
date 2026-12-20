@@ -71,8 +71,7 @@ if ([string]::IsNullOrWhiteSpace($Season)) {
     foreach ($offset in 0, 1, 2) {
         $y    = $yr - $offset
         $cand = '{0}{1}' -f $y, ($y + 1)
-        $exp  = [uri]::EscapeDataString("seasonId=$cand and gameTypeId=2")
-        $probe = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=false&start=0&limit=1&cayenneExp=$exp"
+        $probe = Get-Json (New-StatsUri -Report 'skater/summary' -Filter (Get-SeasonFilter $cand) -Limit 1)
         if ([int]$probe.total -gt 0) { $Season = $cand; break }
     }
 }

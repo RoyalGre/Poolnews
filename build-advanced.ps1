@@ -7,15 +7,16 @@
     Points alone do not say whether a player earned them in 12 minutes a night
     or 22. That needs time on ice, which is only in the per-GAME reports.
 
-    The bulk report returns one row per player per game, and its cayenne filter
-    accepts "playerId in (...)", so a whole season of game logs comes back in a
-    couple of dozen requests rather than one per player.
+    The bulk report returns one row per player per game for the whole league.
+    It used to be filtered on "playerId in (...)"; since 18 December 2026 the
+    API refuses any player filter, so the season is read in date windows
+    instead -- the same rows, and about the same ~300 requests, since every
+    response has held at most 100 rows since November.
 
-    Careful with the row caps: since November 2026 every response holds at most
-    100 rows (limit=-1 is ignored), so each batch is paged by Get-AllStatsRows;
-    and start=10000 returns NOTHING, so ids are still requested in batches
-    whose row count stays well clear of that ceiling. Silent truncation is the
-    failure mode to avoid here.
+    Careful with the other cap: start=10000 returns NOTHING, so each window
+    must hold well under 10,000 rows. A week is ~2,300. Get-AllStatsRows
+    throws on a short read, so a window that grows too big fails loudly
+    rather than truncating.
 
     Only aggregates are written out, not the raw rows: the page needs a season
     summary per player, and shipping ~80,000 game rows to the browser would be
@@ -29,7 +30,7 @@
 param(
     [string] $Season    = '',
     [string] $OutPath   = '',
-    [int]    $BatchSize = 40      # players per request; ~3,000 rows, cap is 10,000
+    [int]    $WindowDays = 7      # days per window; ~2,300 rows, cap is 10,000
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,8 +65,7 @@ if ([string]::IsNullOrWhiteSpace($Season)) {
     foreach ($offset in 0, 1, 2) {
         $y    = $yr - $offset
         $cand = '{0}{1}' -f $y, ($y + 1)
-        $exp  = [uri]::EscapeDataString("seasonId=$cand and gameTypeId=2")
-        $probe = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=false&start=0&limit=1&cayenneExp=$exp"
+        $probe = Get-Json (New-StatsUri -Report 'skater/summary' -Filter (Get-SeasonFilter $cand) -Limit 1)
         if ([int]$probe.total -gt 0) { $Season = $cand; break }
     }
 }
@@ -79,27 +79,32 @@ if ([string]::IsNullOrWhiteSpace($OutPath)) {
 
 
 Write-Host "Season $Season" -ForegroundColor Cyan
-$exp     = [uri]::EscapeDataString("seasonId=$Season and gameTypeId=2")
-$summary = Get-AllStatsRows -Uri "$STAT/skater/summary?isAggregate=false&isGame=false&cayenneExp=$exp" -SortBy 'playerId'
-$allIds  = @($summary | Where-Object { [int]$_.gamesPlayed -gt 0 } | ForEach-Object { [int]$_.playerId })
-Write-Host "  $($allIds.Count) skaters played at least one game"
+$info     = (Get-Json "$STAT/season?cayenneExp=id=$Season").data | Select-Object -First 1
+$seasonD0 = [datetime]::Parse($info.startDate).Date
+$seasonD1 = [datetime]::Parse($info.regularSeasonEndDate).Date
+if ($seasonD1 -gt (Get-Date).Date) { $seasonD1 = (Get-Date).Date }   # still in progress
+Write-Host ("  {0:yyyy-MM-dd} -> {1:yyyy-MM-dd}, {2}-day windows" -f $seasonD0, $seasonD1, $WindowDays)
 
 # -----------------------------------------------------------------------------
-# 2. Every game row for those players, in batches
+# 2. Every game row of the season, one date window at a time
 # -----------------------------------------------------------------------------
 $stats = @{}     # playerId -> accumulator
 $sw    = [System.Diagnostics.Stopwatch]::StartNew()
 $batch = 0
 $rowsTotal = 0
+$seenGame  = [System.Collections.Generic.HashSet[string]]::new()
 
-for ($i = 0; $i -lt $allIds.Count; $i += $BatchSize) {
-    $chunk = $allIds[$i..([Math]::Min($i + $BatchSize - 1, $allIds.Count - 1))]
-    $list  = $chunk -join ','
-    $cx    = [uri]::EscapeDataString("seasonId=$Season and gameTypeId=2 and playerId in ($list)")
-    # Paged 100 rows at a time since the API stopped honouring limit=-1.
-    $rows  = Get-AllStatsRows -Uri "$STAT/skater/summary?isAggregate=false&isGame=true&cayenneExp=$cx" -SortBy 'playerId', 'gameId'
+for ($from = $seasonD0; $from -le $seasonD1; $from = $from.AddDays($WindowDays)) {
+    $to = $from.AddDays($WindowDays - 1)
+    if ($to -gt $seasonD1) { $to = $seasonD1 }
+    $rows  = Get-AllStatsRows -Report 'skater/summary' -Game -Filter (Get-DateFilter $from $to) -SortBy 'playerId', 'gameId'
     $batch++
     $rowsTotal += $rows.Count
+    # Windows must not overlap: a player-game counted twice would inflate
+    # every total silently.
+    foreach ($r in $rows) {
+        if (-not $seenGame.Add("$($r.playerId)|$($r.gameId)")) { throw "Game row $($r.playerId)|$($r.gameId) in two windows." }
+    }
 
     foreach ($r in $rows) {
         $id = [int]$r.playerId
@@ -136,8 +141,8 @@ for ($i = 0; $i -lt $allIds.Count; $i += $BatchSize) {
         $s.games.Add(@{ d = [string]$r.gameDate; p = $p })
     }
 
-    if ($batch % 5 -eq 0 -or $i + $BatchSize -ge $allIds.Count) {
-        Write-Host ("  batch {0,3}: {1,6} rows so far ({2:n0}s)" -f $batch, $rowsTotal, $sw.Elapsed.TotalSeconds)
+    if ($batch % 5 -eq 0) {
+        Write-Host ("  window {0,3}: {1,6} rows so far ({2:n0}s)" -f $batch, $rowsTotal, $sw.Elapsed.TotalSeconds)
     }
 }
 

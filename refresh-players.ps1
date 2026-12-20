@@ -154,8 +154,7 @@ function Get-SummaryRows {
     # limit=-1 used to bring back every player in one request; since November
     # 2026 the API caps every response at 100 rows, which silently left most
     # of the league at zero. Get-AllStatsRows pages and checks the count.
-    $exp = [uri]::EscapeDataString("seasonId=$Season and gameTypeId=2")
-    return Get-AllStatsRows -Uri "$STAT/$Kind/summary?isAggregate=false&isGame=false&cayenneExp=$exp" -SortBy 'playerId'
+    return Get-AllStatsRows -Report "$Kind/summary" -Filter (Get-SeasonFilter $Season) -SortBy 'playerId'
 }
 
 # Auto-detect: walk back from the current season until one has data. At the
@@ -169,8 +168,7 @@ if ([string]::IsNullOrWhiteSpace($StatsSeason)) {
         $cand = "{0}{1}" -f $y, ($y + 1)
         Write-Host "Checking season $cand for stats..." -ForegroundColor Cyan
         try {
-            $exp   = [uri]::EscapeDataString("seasonId=$cand and gameTypeId=2")
-            $probe = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=false&start=0&limit=1&cayenneExp=$exp"
+            $probe = Get-Json (New-StatsUri -Report 'skater/summary' -Filter (Get-SeasonFilter $cand) -Limit 1)
             if ([int]$probe.total -gt 0) { $StatsSeason = $cand; break }
         } catch {
             Write-Warning "  probe failed for $cand"

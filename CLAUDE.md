@@ -224,19 +224,29 @@ careers. Canon lives in the `poolers` block of `pool-history.json`.
   the browser.
 - The stats API returns rows in an **unstable order without an explicit `sort`**,
   so paging silently skips and duplicates. **Since November 2026 every response
-  holds at most 100 rows** — `limit=-1` (or any larger limit) is silently
-  ignored while `total` still reports the true count. Always go through
+  holds at most 100 rows** — `limit=-1` was silently ignored while `total` still
+  reported the true count; since December a larger limit is a 400. Always go through
   `Get-AllStatsRows` in `season-path.ps1`: it pages under a unique sort and
   throws unless rows == total. `start=10000` still returns nothing.
 
 ## NHL API notes (public, no key)
 
-- `api.nhle.com/stats/rest/en/skater/summary` with
-  `isAggregate=true&isGame=true&cayenneExp=gameDate<="YYYY-MM-DD"` gives
-  **season-to-date totals as of any date** — that is how 28 weekly snapshots get
-  backfilled in ~40s.
-- `isAggregate=false&isGame=true` with `playerId in (...)` returns per-game rows,
-  so a season of game logs for ~940 players costs **24 requests, not 940**.
+- **Since 2026-12-18 the stats API refuses any request not shaped exactly like
+  nhl.com's own** — HTTP 400 `Unsupported request (SEASON | CANONICAL_ORDER |
+  SORT | GAME_DATE | GAME_OR_PLAYER_ID …)`. The nightly run failed three nights
+  running before it was fixed. Parameter order `isAggregate, isGame, sort,
+  start, limit, cayenneExp`; sort a JSON list ending on `playerId`; season as
+  `gameTypeId=2 and seasonId<=X and seasonId>=X`; dates as
+  `gameDate<="D 23:59:59" and gameDate>="D" and gameTypeId=2`; `limit` > 100 is
+  an error. **Never hand-write a stats URL** — `New-StatsUri`,
+  `Get-SeasonFilter`, `Get-DateFilter` in `season-path.ps1` own the shape.
+- A date window with `isAggregate=true&isGame=true` gives **season-to-date
+  totals as of any date** — that is how the weekly snapshots get backfilled.
+  The window starts at the season's `startDate` (from `/season`), since season
+  and date can no longer be combined.
+- **Player and game filters are refused outright.** Per-game rows for the
+  whole league come in weekly date windows (~2,300 rows each, ~300 requests a
+  season) — `build-advanced.ps1`.
 - **Coordinates exist only in the per-game play-by-play**
   (`api-web.nhle.com/v1/gamecenter/<id>/play-by-play`) — one request per game.
   `build-goals.ps1` therefore banks finished games and refetches only new ones;

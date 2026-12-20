@@ -48,7 +48,8 @@ if ([string]::IsNullOrWhiteSpace($root)) { $root = (Get-Location).Path }
 
 $stateFile = Join-Path $root 'data\update-state.json'
 $logFile   = Join-Path $root 'update.log'
-$STAT      = 'https://api.nhle.com/stats/rest/en'
+# New-StatsUri & co.: the stats API refuses any request not in its exact shape.
+. (Join-Path $root 'season-path.ps1')
 
 function Log {
     param([string] $Msg, [string] $Colour = 'Gray')
@@ -97,8 +98,7 @@ try {
         foreach ($offset in 0, 1, 2) {
             $y    = $yr - $offset
             $cand = '{0}{1}' -f $y, ($y + 1)
-            $exp  = [uri]::EscapeDataString("seasonId=$cand and gameTypeId=2")
-            if ([int](Get-Json "$STAT/skater/summary?isAggregate=false&isGame=false&start=0&limit=1&cayenneExp=$exp").total -gt 0) {
+            if (Test-SeasonHasStats $cand) {
                 $Season = $cand
                 break
             }
@@ -122,9 +122,9 @@ try {
     #    date. The second half matters: on a busy night the date stops changing
     #    while games keep finishing.
     # -------------------------------------------------------------------------
-    $sortDesc = [uri]::EscapeDataString('[{"property":"gameDate","direction":"DESC"}]')
-    $expS     = [uri]::EscapeDataString("gameTypeId=2 and seasonId=$Season")
-    $latest   = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=true&start=0&limit=1&sort=$sortDesc&cayenneExp=$expS"
+    # The API refuses a lone gameDate sort; playerId as tiebreak is accepted.
+    $latest   = Get-Json (New-StatsUri -Report 'skater/summary' -Game -Limit 1 `
+                                       -SortBy 'gameDate DESC', 'playerId' -Filter (Get-SeasonFilter $Season))
 
     if (-not $latest.data -or $latest.data.Count -eq 0) {
         Log "Season $Season has no completed games yet -- nothing to do." 'Yellow'
@@ -132,8 +132,9 @@ try {
     }
 
     $lastDate = [string]$latest.data[0].gameDate
-    $expD     = [uri]::EscapeDataString("gameTypeId=2 and seasonId=$Season and gameDate=""$lastDate""")
-    $onDate   = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=true&start=0&limit=1&cayenneExp=$expD"
+    $day      = [datetime]::ParseExact($lastDate.Substring(0, 10), 'yyyy-MM-dd', $null)
+    $onDate   = Get-Json (New-StatsUri -Report 'skater/summary' -Game -Limit 1 `
+                                       -SortBy 'playerId', 'gameId' -Filter (Get-DateFilter $day $day))
     $signature = '{0}:{1}' -f $lastDate, [int]$onDate.total
 
     $state = $null

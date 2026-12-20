@@ -71,8 +71,7 @@ if ([string]::IsNullOrWhiteSpace($Season)) {
     foreach ($offset in 0, 1, 2) {
         $y    = $yr - $offset
         $cand = '{0}{1}' -f $y, ($y + 1)
-        $exp  = [uri]::EscapeDataString("seasonId=$cand and gameTypeId=2")
-        $probe = Get-Json "$STAT/skater/summary?isAggregate=false&isGame=false&start=0&limit=1&cayenneExp=$exp"
+        $probe = Get-Json (New-StatsUri -Report 'skater/summary' -Filter (Get-SeasonFilter $cand) -Limit 1)
         if ([int]$probe.total -gt 0) { $Season = $cand; break }
     }
 }
@@ -109,8 +108,10 @@ function Get-AsOf {
     # limit=-1 used to return the whole snapshot in one request; since
     # November 2026 the API caps every response at 100 rows, so this pages
     # (~9 requests per snapshot) and checks the count -- see Get-AllStatsRows.
-    $exp = [uri]::EscapeDataString("gameTypeId=2 and seasonId=$Season and gameDate<=""$AsOf""")
-    return Get-AllStatsRows -Uri "$STAT/$Kind/summary?isAggregate=true&isGame=true&cayenneExp=$exp" -SortBy 'playerId'
+    # The API no longer takes a season and a date together: the window runs
+    # from the season's own start date, which also keeps out last season.
+    $f = Get-DateFilter $start ([datetime]::ParseExact($AsOf, 'yyyy-MM-dd', $null))
+    return Get-AllStatsRows -Report "$Kind/summary" -Aggregate -Game -Filter $f -SortBy 'playerId'
 }
 
 $snapshots = @()     # each: @{ d = 'yyyy-MM-dd'; stats = @{ id = @(g,a) } }
