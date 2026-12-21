@@ -242,6 +242,21 @@
     return null;
   };
 
+  /* The PREVIOUS season's advanced.js, under window.NHL_ADVANCED_PREV. The
+     Agents libres page projects from last season's points per game. Same
+     shuffle as loadNextRules below: the file assigns NHL_ADVANCED, so it is
+     moved aside at once. Call it after load(). */
+  window.poolSeason.loadPrevAdvanced = function () {
+    var i = 0;
+    while (i < all.length && all[i].label !== label) i++;
+    var pv = all[i + 1];                         // `all` is newest first
+    if (!pv || pv.files.indexOf('advanced') < 0) return;
+    document.write('<scr' + 'ipt>window.NHL_ADVANCED_OWN=window.NHL_ADVANCED;</scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="data/' + pv.label + '/advanced.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt>window.NHL_ADVANCED_PREV=window.NHL_ADVANCED;' +
+                   'window.NHL_ADVANCED=window.NHL_ADVANCED_OWN;</scr' + 'ipt>');
+  };
+
   /* Charger les REGLES de la saison suivante, sous window.NHL_REGLES_SUIV.
 
      La page Finances fait le pont entre deux annees : elle solde celle qui

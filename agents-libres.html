@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poolnews — Agents libres</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/theme.css?v=5d364fb2">
+<link rel="stylesheet" href="assets/site.css?v=28e0ade1">
+<script src="data/seasons.js?v=561c12f3"></script>
+<script src="assets/season.js?v=9b2a8bb1"></script>
+<script src="assets/theme.js?v=30989c40"></script>
+<script src="assets/analytics.js?v=f13473fc"></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <h1 class="brand"><a href="index.html">🏒 Poolnews</a></h1>
+    <nav class="tabs">
+      <a href="pool.html">Repêchage</a>
+      <a href="standings.html">Classement</a>
+      <a href="poolers.html">Pooleurs</a>
+      <a href="echanges.html">Échanges</a>
+      <span class="active">Agents libres</span>
+      <a href="funfacts.html">Faits saillants</a>
+      <a href="reglements.html">Règlements</a>
+      <a href="finances.html">Finances</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="controls" id="barControls"></span>
+  </div>
+  <div class="subbar">
+    <span class="stamp" id="seasonBadge"></span>
+    <span class="stamp" id="dataStamp"></span>
+    <span class="stamp" id="publishedBadge"></span>
+  </div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+</header>
+
+<main class="wide">
+  <div id="content"></div>
+</main>
+
+<!-- history donne le rythme de la saison, advanced les matchs joués et les tirs,
+     schedule la date de fin, injuries l'état de santé. loadPrevAdvanced ajoute
+     la saison précédente, le meilleur indice de ce qui s'en vient. -->
+<script>poolSeason.load(['players', 'history', 'advanced', 'pool', 'trades', 'schedule', 'injuries']);
+poolSeason.loadPrevAdvanced();</script>
+<script src="assets/core.js?v=b873efcd"></script>
+<script src="assets/agents-libres.js?v=0932b17b"></script>
+</body>
+</html>

@@ -53,7 +53,8 @@ $suites = @(
     @{ Name = 'Standings page'; Page = 'standings.html'; Test = '_selftest-standings.js' },
     @{ Name = 'Fun facts page'; Page = 'funfacts.html';  Test = '_selftest-funfacts.js' },
     @{ Name = 'Poolers page';   Page = 'poolers.html';   Test = '_selftest-poolers.js' },
-    @{ Name = 'Trades page';    Page = 'echanges.html';  Test = '_selftest-echanges.js' }
+    @{ Name = 'Trades page';    Page = 'echanges.html';  Test = '_selftest-echanges.js' },
+    @{ Name = 'Free agents page'; Page = 'agents-libres.html'; Test = '_selftest-agents-libres.js' }
 )
 
 foreach ($s in $suites) {
@@ -85,7 +86,7 @@ $failed = 0
 Write-Host ''
 Write-Host '=== Navigation ===' -ForegroundColor Cyan
 
-$pages = 'pool.html', 'standings.html', 'poolers.html', 'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html', 'pool-records.html'
+$pages = 'pool.html', 'standings.html', 'poolers.html', 'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html', 'agents-libres.html', 'pool-records.html'
 # index.html is the published site's landing page: it only has to point at
 # pages that exist, not link to all of them.
 $linkOnly = @('index.html')
@@ -96,6 +97,12 @@ $navFails = 0
 # saison sans le dire. Depuis cette page on revient par le titre.
 $noTabs = @('pool-records.html')
 
+# Les deux mini-jeux sont en veille depuis le 21 decembre 2026 : les pages
+# existent toujours, mais plus aucun onglet n'y mene. On verifie donc
+# l'inverse -- qu'aucune page visible ne les remontre par megarde. Pour les
+# ramener : vider cette liste et remettre leurs liens dans les pages.
+$hidden = @('defi.html', 'defis.html')
+
 foreach ($page in ($pages + $linkOnly)) {
     $path = Join-Path $root $page
     if (-not (Test-Path $path)) {
@@ -105,10 +112,20 @@ foreach ($page in ($pages + $linkOnly)) {
     }
     $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
 
+    if ($hidden -notcontains $page) {
+        foreach ($h in $hidden) {
+            if ($text -match [regex]::Escape("href=""$h""")) {
+                Write-Host "FAIL $page still links to the hidden page $h" -ForegroundColor Red
+                $navFails++
+            }
+        }
+    }
+
     # Links to the other three, plus a marker for the page you are on.
     foreach ($target in $pages) {
         if ($target -eq $page -or $linkOnly -contains $page) { continue }
         if ($noTabs -contains $page) { continue }
+        if ($hidden -contains $target) { continue }
         # Le livre des records n'est plus un onglet : il ne depend d'aucune
         # saison, alors il vit dans le coin droit de la barre et core.js y
         # pose l'icone au chargement. Un scan du HTML statique ne peut donc
@@ -131,7 +148,7 @@ foreach ($page in ($pages + $linkOnly)) {
 }
 
 if ($navFails -eq 0) {
-    Write-Host ("PASS all {0} pages link to each other and every link resolves (index.html included)" -f $pages.Count) -ForegroundColor Green
+    Write-Host ("PASS all {0} visible pages link to each other, none to the {1} hidden ones, and every link resolves (index.html included)" -f ($pages.Count - $hidden.Count), $hidden.Count) -ForegroundColor Green
 } else {
     $failed++
 }
@@ -164,7 +181,7 @@ Write-Host ''
 Write-Host '=== Cache tags ===' -ForegroundColor Cyan
 
 $stampPages = 'index.html', 'pool.html', 'standings.html', 'poolers.html',
-              'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html',
+              'funfacts.html', 'defi.html', 'defis.html', 'reglements.html', 'finances.html', 'echanges.html', 'agents-libres.html',
               'pool-records.html', 'pool-records.template.html'
 $tagFails = 0
 $tagSeen  = 0

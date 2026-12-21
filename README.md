@@ -20,6 +20,7 @@ is currently saved, so export first if you have real picks in there.
 | `standings.html` | Standings — table, rosters, and the season's progression charts. |
 | `poolers.html` | Poolers — each pooler's own points, plotted on the ice week by week. |
 | `funfacts.html` | Fun facts — points per 60 minutes, ice time, and season oddities. |
+| `agents-libres.html` | Free agents — the 50 best unowned skaters, with a projected potential. |
 | `pool-records.html` | Record book — every season since 1994. Built separately; see below. |
 
 All four are reachable from the tab bar in the header of each one.

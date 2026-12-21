@@ -24,9 +24,10 @@ published to GitHub Pages.
 | `standings.html` | Classement | `assets/standings.js` |
 | `poolers.html` | Pooleurs | `assets/poolers.js` |
 | `echanges.html` | Échanges | `assets/echanges.js` |
+| `agents-libres.html` | Agents libres | `assets/agents-libres.js` |
 | `funfacts.html` | Faits saillants | `assets/funfacts.js` |
-| `defi.html` | Défi de la semaine | `assets/defi.js` |
-| `defis.html` | Qui va gagner ? | `assets/defis.js` |
+| `defi.html` | Défi de la semaine — **hidden** | `assets/defi.js` |
+| `defis.html` | Qui va gagner ? — **hidden** | `assets/defis.js` |
 | `reglements.html` | Règlements | `assets/rules.js` |
 | `finances.html` | Finances | `assets/finances.js` |
 | `pool-records.html` | Livre des records | generated — see below |
@@ -45,6 +46,21 @@ pace to the last date in `schedule.js`: scaling everyone's season pace by one
 factor would preserve every rank and predict nothing. Its self-test checks
 the page's verdicts against the `counted` flags `build-trades.ps1` wrote —
 two implementations, no shared code.
+
+**The two mini-games are hidden since 2026-12-21**, not deleted: no tab and no
+home card links to `defi.html` or `defis.html`, but the pages, their code and
+their Firestore rules are untouched. `run-selftest.ps1` fails if a visible page
+links to one (`$hidden`). To bring them back: empty that list, restore the nav
+links and the two home cards. `schedule.js` must keep building — Échanges and
+Agents libres read the end of the season from it.
+
+**Agents libres** lists the 50 best unowned skaters (no goalies) and projects
+each one's final total by blending this season's rate with last season's
+points per game (`loadPrevAdvanced()` in `season.js`). The weights were
+back-tested: recent form barely predicts, last season does — the self-test
+replays that comparison. *Potentiel* is how many poolers would count him in
+their 10 at the end, asked of `scoreRoster()`. Échanges projects differently
+(last four weeks' pace), so the same player can show two totals.
 
 `index.html` redirects to the standings. `assets/core.js` is shared by all the
 app pages: player index, search, saved state, **scoring**, weekly history.
