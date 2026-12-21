@@ -14,9 +14,9 @@
    ========================================================================= */
 (function () {
   var ID = 'G-1VM7FKHWED';
-  var HOST = 'royalgre.github.io';
+  var HOSTS = ['royalgre.github.io', 'hockey.popspore.com'];
 
-  if (location.hostname !== HOST) return;
+  if (HOSTS.indexOf(location.hostname) < 0) return;
   if (navigator.webdriver) return;   // automated browsers
 
   window.dataLayer = window.dataLayer || [];
