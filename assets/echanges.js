@@ -13,17 +13,15 @@
    for the lowest total at which the player would make the counting 10, so
    the defenceman rule and the name tiebreak come along for free.
 
-   The projection runs each player at his own pace over the last four weeks
-   to the end of the regular season. Scaling everyone's season pace by one
-   factor would preserve every ranking and so predict nothing; recent form
-   is what actually separates a hot pickup from a slumping one. It is labelled
-   as a projection everywhere it appears.
+   The projection comes from projection.js, shared with Agents libres: this
+   season's rate blended with last season's. It used to run on the last four
+   weeks alone, which a back-test showed to be the worst predictor of all. It
+   is labelled as a projection everywhere it appears.
    ========================================================================= */
 
 const RULES     = window.NHL_REGLES || null;
 const PENALTY   = (RULES && RULES.cotisation && RULES.cotisation.parTrade) || 10;
 const MAX_TRADE = (RULES && RULES.ballottage && RULES.ballottage.max) || null;
-const FORM_WEEKS = 4;
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 function svgEl(tag, attrs) {
@@ -38,55 +36,11 @@ function frDay(iso) {
   if (!iso) return '';
   return (+iso.slice(8, 10)) + ' ' + MOIS[+iso.slice(5, 7) - 1];
 }
-const DAY = 86400000;
-const toMs = iso => Date.parse(iso + 'T12:00:00');
 const plural = (n, one, many) => n + ' ' + (Math.abs(n) > 1 ? many : one);
-
-/* ---- season frame ------------------------------------------------------- */
-
-const SEASON_LABEL = HISTORY ? HISTORY.label : null;
-const LAST_W = WEEK_COUNT - 1;
-const LAST_D = WEEK_COUNT ? WEEKS[LAST_W].d : null;
-
-/* End of the regular season: the last game in this season's schedule.js.
-   That file holds Thursday-to-Sunday games only, so a season ending on a
-   weekday would come out a day or two short -- close enough for a
-   projection. A schedule borrowed from another season says nothing. */
-const SEASON_END = (function () {
-  const S = window.NHL_SCHEDULE;
-  if (!S || S.label !== SEASON_LABEL || !Array.isArray(S.games) || !S.games.length) return null;
-  return S.games.reduce((m, g) => (g.d > m ? g.d : m), '');
-})();
-
-/* Projecting only makes sense while the season is still being played. */
-const PROJECTING = !!(SEASON_END && LAST_D && LAST_D < SEASON_END && WEEK_COUNT >= 2);
-const DAYS_LEFT  = PROJECTING ? Math.round((toMs(SEASON_END) - toMs(LAST_D)) / DAY) : 0;
-
-const INJ = (window.NHL_INJURIES && window.NHL_INJURIES.label === SEASON_LABEL)
-  ? window.NHL_INJURIES.players || {} : {};
-const INJ_TXT = { IR: 'blessé (LBJ)', OUT: 'blessé', DTD: 'incertain', SUSP: 'suspendu' };
 
 /* ---- the numbers -------------------------------------------------------- */
 
 const ptsOf = (statOf, id) => { const s = statOf(id) || { g: 0, a: 0 }; return (s.g | 0) + (s.a | 0); };
-
-/* Points per day over the last FORM_WEEKS weeks, or the season if shorter. */
-function paceOf(id) {
-  const k = Math.max(0, LAST_W - FORM_WEEKS);
-  const days = (toMs(LAST_D) - toMs(WEEKS[k].d)) / DAY;
-  if (days <= 0) return 0;
-  return (ptsOf(statsAtWeek(LAST_W), id) - ptsOf(statsAtWeek(k), id)) / days;
-}
-
-/* Season totals projected to SEASON_END at each player's recent pace. */
-const projCache = new Map();
-function projectedStat(id) {
-  if (!projCache.has(id)) {
-    const now = ptsOf(statsAtWeek(LAST_W), id);
-    projCache.set(id, Math.round(now + paceOf(id) * DAYS_LEFT));
-  }
-  return { g: projCache.get(id), a: 0 };
-}
 
 /* Lowest total at which pid makes the counting group of roster ids, scored
    by scoreRoster() itself. Monotonic in the player's own total (his name,
@@ -131,11 +85,11 @@ function analyse(t, pi) {
   r.countsNow = r.cutNow !== null && r.inNow >= r.cutNow;
   r.margin = r.cutNow === null ? null : r.inNow - r.cutNow;
   if (PROJECTING) {
-    r.inProj  = projectedStat(t.inId).g;
-    r.outProj = projectedStat(t.outId).g;
-    r.cutProj = cutFor(ids, t.inId, projectedStat);
+    r.inProj  = projStat(t.inId).g;
+    r.outProj = projStat(t.outId).g;
+    r.cutProj = cutFor(ids, t.inId, projStat);
     r.countsProj = r.cutProj !== null && r.inProj >= r.cutProj;
-    r.pace = paceOf(t.inId) * 7;
+    r.pace = rateAfter(LAST_W, t.inId);
   }
   r.inj = INJ[String(t.inId)] || null;
   return r;
@@ -205,7 +159,7 @@ function cardsPanel() {
   if (PROJECTING) {
     const risk = active.filter(r => !r.countsProj);
     box.append(card('En vue à la fin', String(risk.length),
-      'au rythme des ' + FORM_WEEKS + ' dernières semaines'));
+      'selon la projection'));
   }
   const best = active.slice().sort((a, b) => (b.inNow - b.outNow) - (a.inNow - a.outNow))[0];
   if (best) {
@@ -318,8 +272,9 @@ function tablePanel() {
   notes.innerHTML = '<b>Seuil</b> : le total qu’il faut au joueur acquis pour être dans les 10 qui comptent ' +
     'de son pooleur, défenseur obligatoire compris. <b>Marge</b> : son avance sur ce seuil, ou son retard. ' +
     'Sous le seuil à la fin de la saison, c’est <b>' + PENALTY + ' $</b>.' +
-    (PROJECTING ? ' <b>*</b> Projection : chaque joueur garde son rythme des ' + FORM_WEEKS +
-      ' dernières semaines jusqu’au ' + frDay(SEASON_END).replace(/\.$/, '') + '. Une estimation, pas une promesse : ' +
+    (PROJECTING ? ' <b>*</b> Projection jusqu’au ' + frDay(SEASON_END).replace(/\.$/, '') +
+      ' : les points actuels, plus un rythme qui combine cette saison et la précédente. ' +
+      'Une estimation, à environ ' + ERR_PTS + ' points près, pas une promesse : ' +
       'elle ignore les blessures et les slumps à venir.' : '');
   panel.append(notes);
   const finLink = el('p', 'hint');
@@ -379,8 +334,11 @@ function raceCard(r) {
     (r.margin >= 0 ? plural(r.margin, 'point', 'points') + ' d’avance.'
                    : plural(-r.margin, 'point', 'points') + ' de retard.');
   if (PROJECTING) {
-    s += ' Au rythme récent (' + r.pace.toFixed(1).replace('.', ',') + ' pt/sem.), il finirait à <b>' +
+    s += ' Au rythme projeté (' + r.pace.toFixed(1).replace('.', ',') + ' pt/sem.), il finirait à <b>' +
          r.inProj + '</b> contre un seuil de <b>' + r.cutProj + '</b>.';
+  }
+  if (PROJECTING && !hasLastSeason(r.t.inId)) {
+    s += ' Il a peu ou pas joué' + (PREV_LABEL ? ' en ' + PREV_LABEL : ' la saison dernière') + ' : projection plus incertaine.';
   }
   if (r.inj) s += ' <span class="ech-inj">' + (INJ_TXT[r.inj.s] || 'blessé') + '</span> — la projection suppose qu’il joue.';
   p.innerHTML = s;
@@ -393,7 +351,7 @@ function raceChart(r) {
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
 
   const d0 = toMs(WEEKS[0].d);
-  const d1 = toMs(PROJECTING ? SEASON_END : LAST_D);
+  const d1 = toMs(PROJECTING ? SEASON_END : WEEKS[LAST_W].d);
   const x = ms => m.l + ((ms - d0) / Math.max(DAY, d1 - d0)) * iw;
   const xw = w => x(toMs(WEEKS[w].d));
 

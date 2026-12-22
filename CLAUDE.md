@@ -41,9 +41,8 @@ quelques helpers partagés (`euro`, `bloc`, `ligne`, `pizzaSVG`).
 **Échanges** lists every trade per pooler and races each incoming player
 against his **cut**: the lowest total at which he would make the pooler's
 counting 10, found by binary search over `scoreRoster()` itself (so the D
-rule comes along). The projection runs each player at his last-four-weeks
-pace to the last date in `schedule.js`: scaling everyone's season pace by one
-factor would preserve every rank and predict nothing. Its self-test checks
+rule comes along). The projection is
+`assets/projection.js`, shared with Agents libres. Its self-test checks
 the page's verdicts against the `counted` flags `build-trades.ps1` wrote —
 two implementations, no shared code.
 
@@ -59,8 +58,9 @@ each one's final total by blending this season's rate with last season's
 points per game (`loadPrevAdvanced()` in `season.js`). The weights were
 back-tested: recent form barely predicts, last season does — the self-test
 replays that comparison. *Potentiel* is how many poolers would count him in
-their 10 at the end, asked of `scoreRoster()`. Échanges projects differently
-(last four weeks' pace), so the same player can show two totals.
+their 10 at the end, asked of `scoreRoster()`. The projection
+lives in `assets/projection.js`; Échanges uses the same one since 2026-12-21,
+so a player shows one total everywhere.
 
 `index.html` redirects to the standings. `assets/core.js` is shared by all the
 app pages: player index, search, saved state, **scoring**, weekly history.

@@ -45,8 +45,10 @@
 
 <!-- history gives the week-by-week race; schedule only its end date, for the
      projection; injuries a warning beside a hurt player's projection. -->
-<script>poolSeason.load(['players', 'history', 'pool', 'trades', 'regles', 'schedule', 'injuries']);</script>
+<script>poolSeason.load(['players', 'history', 'pool', 'trades', 'regles', 'schedule', 'injuries', 'advanced']);
+poolSeason.loadPrevAdvanced();</script>
 <script src="assets/core.js?v=b873efcd"></script>
-<script src="assets/echanges.js?v=1f6d7ad9"></script>
+<script src="assets/projection.js?v=ffd25d51"></script>
+<script src="assets/echanges.js?v=1ff92c63"></script>
 </body>
 </html>
