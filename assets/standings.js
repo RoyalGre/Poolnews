@@ -176,6 +176,10 @@ function render() {
     'La place de chaque pooler au classement, semaine par semaine. Plus haut est mieux.',
     bumpChart()
   ), chartPanel(
+    'La course au classement',
+    'Les pooleurs empilés selon leur rang. La case s’allonge avec les points ; ceux qui changent de place sortent de la pile et vont se replacer.',
+    raceChart()
+  ), chartPanel(
     'Points gagnés — ' + weekLabel(Math.max(0, weekIdx)),
     'Ce que chaque pooler a ajouté durant la semaine choisie seulement.',
     gainChart()
@@ -803,7 +807,206 @@ function bumpChart() {
   return holder;
 }
 
-/* ---- 3. Points gained in the selected week ----------------------------- */
+/* ---- 3. The moving stack (bar race) ------------------------------------
+   One row per pooler, stacked in ranking order and as wide as its points. The
+   season flows without stopping: whoever passes another is lifted out of the
+   stack, carried to the new slot and put back, while the others close ranks.
+
+   Plain HTML rows rather than SVG, so names keep their size on a phone. */
+
+/* RACE order for every week: pooler ids, best first. A true tie has no order
+   of its own, so tied poolers keep last week's -- nobody moves for nothing. */
+function raceOrders() {
+  const orders = [];
+  let prev = state.poolers.map(pl => pl.id);
+  for (let w = 0; w < WEEK_COUNT; w++) {
+    const before = prev;
+    prev = before.slice().sort((a, b) =>
+      RANKS[w].get(a) - RANKS[w].get(b) || before.indexOf(a) - before.indexOf(b));
+    orders.push(prev);
+  }
+  return orders;
+}
+
+/* The fewest names to lift out so the rest can stay stacked in the order they
+   already have: everybody outside the longest run whose order is unchanged.
+   When two just swap, either would do; the one going up is lifted. */
+function raceLifted(from, to) {
+  const old  = to.map(id => from.indexOf(id));
+  const best = [], back = [];
+  let end = -1;
+  for (let i = 0; i < to.length; i++) {
+    best[i] = 0; back[i] = -1;
+    for (let j = 0; j < i; j++) {
+      if (old[j] < old[i] && best[j] > best[i]) { best[i] = best[j]; back[i] = j; }
+    }
+    best[i] += old[i] > i ? 100 : 101;
+    if (end < 0 || best[i] > best[end]) end = i;
+  }
+  const stay = new Set();
+  for (let i = end; i >= 0; i = back[i]) stay.add(to[i]);
+  return new Set(to.filter(id => !stay.has(id)));
+}
+
+function raceChart() {
+  if (!WEEK_COUNT) return el('div', 'hint', 'Aucun historique hebdomadaire.');
+
+  const ROW = 36, LIFT_X = 22, MS_PER_WEEK = 1750;
+  const still = window.matchMedia &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const orders = raceOrders();
+  const lastW  = WEEK_COUNT - 1;
+  // One scale for the whole season, so a row only ever grows.
+  const maxPts = Math.max(1, ...state.poolers.map(pl => scoreAt(pl, lastW).pts));
+
+  const stack = el('div', 'race');
+  stack.style.height = ROW * state.poolers.length + 'px';
+
+  const rows = new Map();
+  for (const pl of state.poolers) {
+    const row = el('div', 'race-row');
+    row.setAttribute('data-pooler', pl.id);
+    // The dark skin's hues are bright and the light skin's deep, so the text
+    // on them goes the other way round.
+    row.style.background = poolerColor(pl);
+    row.style.color = poolerColors() === POOLER_COLORS_DARK ? '#0B1117' : '#FFFFFF';
+    const pts = el('span', 'race-pts');
+    row.append(el('span', 'race-name', pl.name), pts);
+    stack.append(row);
+    // x, y: where the row is drawn. slot: where it belongs.
+    rows.set(pl.id, { pl, row, pts, now: 0, slot: 0, x: 0, y: 0, lifted: false });
+  }
+
+  /* t is the season clock, in fractional weeks. Points run in a straight line
+     between two weekly snapshots, and a name moves at the moment it passes
+     another rather than at the end of the week. */
+  let t = 0, order = null, playing = false, looping = false, lastTs = null;
+
+  function draw(snap) {
+    const at = still ? Math.floor(t) : t;
+    const i0 = Math.floor(at), i1 = Math.min(lastW, i0 + 1), f = at - i0;
+    rows.forEach(r => {
+      const a = scoreAt(r.pl, i0).pts, b = scoreAt(r.pl, i1).pts;
+      r.now = a + (b - a) * f;
+      r.pts.textContent = Math.round(r.now);
+      // The base width is the room the name and the total need.
+      r.row.style.width = 'calc(150px + (100% - 150px) * ' + (r.now / maxPts).toFixed(5) + ')';
+    });
+
+    // On a snapshot the official order applies, tiebreaks included. Between
+    // two, equal points change nothing: one has to be ahead to pass.
+    const from = order || orders[i0];
+    const to = f === 0 ? orders[i0] : from.slice().sort((a, b) =>
+      rows.get(b).now - rows.get(a).now || from.indexOf(a) - from.indexOf(b));
+    const lifted = raceLifted(from, to);
+    order = to;
+    to.forEach((id, i) => {
+      const r = rows.get(id);
+      r.slot = i;
+      r.row.setAttribute('data-slot', i);
+      if (lifted.has(id)) r.lifted = true;
+      if (snap || still) { r.x = 0; r.y = i * ROW; r.lifted = false; place(r); }
+    });
+
+    scrub.value = t;
+    readout.textContent = weekLabel(Math.round(at));
+  }
+
+  function place(r) {
+    r.row.style.transform = 'translate(' + r.x.toFixed(2) + 'px, ' + r.y.toFixed(2) + 'px)';
+    r.row.classList.toggle('lifted', r.lifted);
+  }
+
+  /* Each row closes a share of the remaining distance every frame, so a new
+     target mid-move just bends the path: no restart, no jump. A lifted row
+     goes out quickly, then comes back in once it reaches its slot. */
+  function glide(dt) {
+    let moving = false;
+    rows.forEach(r => {
+      const ty = r.slot * ROW;
+      if (r.lifted && Math.abs(ty - r.y) < 3) r.lifted = false;
+      const tx = r.lifted ? LIFT_X : 0;
+      if (r.x === tx && r.y === ty) { place(r); return; }
+      r.x += (tx - r.x) * (1 - Math.exp(-dt / 80));
+      r.y += (ty - r.y) * (1 - Math.exp(-dt / 170));
+      if (Math.abs(tx - r.x) < 0.3) r.x = tx;
+      if (Math.abs(ty - r.y) < 0.3) r.y = ty;
+      place(r);
+      moving = true;
+    });
+    return moving;
+  }
+
+  /* Runs while the season plays or a row is still on its way. Any render()
+     replaces this panel; the detached one stops by itself. */
+  function step(ts) {
+    if (!stack.isConnected) { looping = false; return; }
+    // Capped, so coming back from another tab resumes instead of leaping.
+    const dt = lastTs === null ? 0 : Math.min(100, Math.max(0, ts - lastTs));
+    lastTs = ts;
+    if (playing) {
+      t = Math.min(lastW, t + dt / MS_PER_WEEK);
+      draw(false);
+      if (t >= lastW) { playing = false; relabel(); }
+    }
+    const moving = glide(dt);
+    if (playing || moving) requestAnimationFrame(step);
+    else looping = false;
+  }
+  function run() {
+    if (looping) return;
+    looping = true;
+    lastTs = null;
+    requestAnimationFrame(step);
+  }
+
+  const btn = el('button', 'replay-btn race-btn');
+  const readout = el('span', 'hint replay-week');
+  const scrub = document.createElement('input');
+  scrub.type = 'range';
+  scrub.className = 'replay-scrub race-scrub';
+  scrub.min = 0;
+  scrub.max = lastW;
+  scrub.step = 0.01;
+  scrub.title = 'Glissez pour parcourir la saison';
+  scrub.setAttribute('aria-label', 'Semaine affichée');
+
+  function relabel() {
+    btn.textContent = playing ? '❚❚ Pause'
+      : t >= lastW || t === 0 ? '▶ Rejouer la saison' : '▶ Reprendre';
+  }
+
+  btn.onclick = () => {
+    playing = !playing;
+    if (playing) {
+      if (t >= lastW) { t = 0; order = null; draw(true); }   // from the top
+      run();
+    }
+    relabel();
+  };
+  scrub.oninput = () => {
+    playing = false;
+    t = +scrub.value;
+    draw(false);
+    run();
+    relabel();
+  };
+
+  t = Math.max(0, weekIdx);
+  draw(true);
+  relabel();
+
+  const holder = el('div');
+  if (WEEK_COUNT > 1) {
+    const bar = el('div', 'replay-bar');
+    bar.append(btn, scrub, readout);
+    holder.append(bar);
+  }
+  holder.append(stack);
+  return holder;
+}
+
+/* ---- 4. Points gained in the selected week ----------------------------- */
 function gainChart() {
   const w = Math.max(0, weekIdx);
   if (!WEEK_COUNT) return el('div', 'hint', 'Aucun historique hebdomadaire.');

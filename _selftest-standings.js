@@ -271,6 +271,63 @@
     ok(clipW() !== null && +document.querySelector('#bumpClip rect').getAttribute('width') >= fullW,
        'a re-render restores the full chart');
 
+    /* ---- 14c. the moving stack ----
+       Each row is told its slot at once and glides there afterwards, so the
+       order can be read right after each step. */
+    const raceIds = () => Array.from(document.querySelectorAll('.race-row'))
+      .sort((p, q) => p.getAttribute('data-slot') - q.getAttribute('data-slot'))
+      .map(r => r.getAttribute('data-pooler'));
+    const raceTo = v => {
+      const s = document.querySelector('.race-scrub');
+      s.value = v; s.dispatchEvent(new Event('input'));
+    };
+    ok(raceIds().length === 3, 'the stack has one row per pooler');
+    let raceOk = true, racePts = true;
+    for (let w = 0; w < WEEK_COUNT; w++) {
+      raceTo(w);
+      const seq = raceIds().map(id => state.poolers.find(p => p.id === id));
+      if (!seq.every((p, i) => i === 0 || rankAt(seq[i - 1], w) <= rankAt(p, w))) raceOk = false;
+      seq.forEach(p => {
+        const t = document.querySelector('.race-row[data-pooler="' + p.id + '"] .race-pts').textContent;
+        if (+t !== scoreAt(p, w).pts) racePts = false;
+      });
+    }
+    ok(raceOk, 'the stack follows the ranking on every one of the ' + WEEK_COUNT + ' weeks');
+    ok(racePts, 'and shows the points of that week');
+    // Between two weeks: points in between, and never a step back.
+    const shownPts = () => state.poolers.map(p =>
+      +document.querySelector('.race-row[data-pooler="' + p.id + '"] .race-pts').textContent);
+    const shownW = () => state.poolers.map(p =>
+      document.querySelector('.race-row[data-pooler="' + p.id + '"]').offsetWidth);
+    let flows = true, lastPts = null, lastWd = null;
+    for (let v = 0; v <= WEEK_COUNT - 1; v += 0.25) {
+      raceTo(v);
+      const np = shownPts(), nw = shownW();
+      if (lastPts && !np.every((x, i) => x >= lastPts[i])) flows = false;
+      if (lastWd && !nw.every((x, i) => x >= lastWd[i])) flows = false;
+      lastPts = np; lastWd = nw;
+    }
+    ok(flows, 'points and row widths never shrink as the season flows');
+    raceTo(0); const w0 = shownW()[0], p0 = shownPts()[0];
+    raceTo(0.5); const pHalf = shownPts()[0];
+    raceTo(1); const p1 = shownPts()[0];
+    ok(p0 < p1 && Math.abs(pHalf - (p0 + p1) / 2) <= 1, 'mid-week shows the points in between (' + p0 + ', ' + pHalf + ', ' + p1 + ')');
+    raceTo(WEEK_COUNT - 1);
+    ok(shownW()[0] > w0 * 1.5, 'the row has visibly grown by the end (' + w0 + ' -> ' + shownW()[0] + ' px)');
+    const lift = (f, t) => Array.from(raceLifted(f.split(''), t.split(''))).sort().join('');
+    ok(lift('abcd', 'abcd') === '', 'nobody is lifted when the order holds');
+    ok(lift('abcd', 'dabc') === 'd', 'last to first lifts that one name only');
+    ok(lift('abcd', 'bcda') === 'a', 'first to last lifts that one name only');
+    ok(lift('abcd', 'acbd') === 'c', 'a swap lifts the one going up');
+    const raceBtn = document.querySelector('.race-btn');
+    raceTo(WEEK_COUNT - 1);
+    ok(/Rejouer/.test(raceBtn.textContent), 'at the end the stack offers a replay');
+    raceBtn.click();
+    ok(+document.querySelector('.race-scrub').value === 0 && /Pause/.test(raceBtn.textContent),
+       'replaying the stack rewinds to week 1 and offers Pause');
+    raceBtn.click();
+    ok(!/Pause/.test(raceBtn.textContent), 'and it can be paused');
+
     /* ---- 15. empty pool ---- */
     state = { version: 2, rosterSize: 12, poolers: [] };
     render();

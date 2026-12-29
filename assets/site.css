@@ -378,6 +378,22 @@ svg.chart .cursor-line { stroke: var(--accent); stroke-width: 1; stroke-dasharra
 .replay-bar .replay-scrub { flex: 1 1 200px; min-width: 0; }
 .replay-bar .replay-week { min-width: 170px; }
 
+/* The moving stack. The right margin is the room a lifted row slides into. */
+.race { position: relative; margin-right: 24px; }
+.race-row {
+  position: absolute; top: 2px; left: 0; height: 32px;
+  display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  box-sizing: border-box; border-radius: 6px;
+  font-size: 14px;
+}
+/* A ring of the panel's own colour keeps overlapping rows apart. */
+.race-row.lifted { z-index: 2; box-shadow: 0 0 0 2px var(--panel), var(--shadow); }
+.race-name {
+  flex: 1; min-width: 0; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.race-pts { font-weight: 600; font-variant-numeric: tabular-nums; }
+
 .legend { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 10px; }
 .legend .item {
   display: flex; align-items: center; gap: 6px;
